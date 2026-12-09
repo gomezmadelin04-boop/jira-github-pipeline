@@ -49,6 +49,17 @@ jobs:
           API="$JIRA_BASE_URL/rest/api/3/issue/$KEY"
           AUTH="$JIRA_USER_EMAIL:$JIRA_API_TOKEN"
 
+          # Ejecuta curl; si Jira responde error, muestra codigo y cuerpo y falla
+          jira() {
+            local code
+            code=$(curl -sS -o resp.json -w '%{http_code}' -u "$AUTH" -H "X-Atlassian-Token: no-check" "$@")
+            if [ "$code" -ge 400 ]; then
+              echo "::error::Jira respondio HTTP $code"
+              cat resp.json; echo
+              exit 1
+            fi
+          }
+
           # 1) Comentario (formato ADF requerido por API v3)
           jq -n --arg a "$AUTHOR" --arg b "$BRANCH" --arg m "$MESSAGE" --arg u "$COMMIT_URL" '
             def line(t): {type:"paragraph", content:[{type:"text", text:t}]};
@@ -62,18 +73,16 @@ jobs:
                 {type:"text", text:$u, marks:[{type:"link", attrs:{href:$u}}]}
               ]}
             ]}}' > comment.json
-          curl -sS --fail-with-body -u "$AUTH" -X POST \
-            -H "Content-Type: application/json" \
-            --data @comment.json "$API/comment" > /dev/null
+          jira -X POST -H "Content-Type: application/json" \
+            --data @comment.json "$API/comment"
           echo "Comentario agregado a $KEY"
 
           # 2) Transicion a Code Review (buscar el id por nombre)
-          TID=$(curl -sS --fail-with-body -u "$AUTH" -H "Accept: application/json" \
-            "$API/transitions" | jq -r '.transitions[] | select(.name=="Code Review") | .id' | head -n1)
+          jira -H "Accept: application/json" "$API/transitions"
+          TID=$(jq -r '.transitions[] | select(.name=="Code Review") | .id' resp.json | head -n1)
           if [ -n "$TID" ]; then
             jq -n --arg id "$TID" '{transition:{id:$id}}' > transition.json
-            curl -sS --fail-with-body -u "$AUTH" -X POST \
-              -H "Content-Type: application/json" \
+            jira -X POST -H "Content-Type: application/json" \
               --data @transition.json "$API/transitions"
             echo "$KEY movido a Code Review"
           else
@@ -83,7 +92,6 @@ jobs:
           # 3) Asignar campo personalizado Code Reviewer
           jq -n --arg f "$JIRA_REVIEWER_FIELD_ID" --arg id "$JIRA_REVIEWER_ACCOUNT_ID" \
             '{fields:{($f):[{accountId:$id}]}}' > reviewer.json
-          curl -sS --fail-with-body -u "$AUTH" -X PUT \
-            -H "Content-Type: application/json" \
+          jira -X PUT -H "Content-Type: application/json" \
             --data @reviewer.json "$API"
           echo "Code Reviewer asignado en $KEY"
