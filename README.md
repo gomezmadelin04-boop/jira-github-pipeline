@@ -1,27 +1,18 @@
-# Jira sync con GitHub Actions
+# Conexión entre GitHub y Jira
 
-Cuando se hace `push` a cualquier rama, el workflow `.github/workflows/jira-sync.yml`:
+## Qué hace
 
-1. Busca la clave de ticket (ej. `TS-1`) en el nombre de la rama y, si no aparece, en el mensaje del commit.
-2. Si no hay clave, termina sin errores y no toca Jira.
-3. Si hay clave, en el ticket de Jira:
-   - agrega un comentario con autor, rama, mensaje y enlace del commit;
-   - lo mueve al estado **Code Review**;
-   - asigna el campo personalizado **Code Reviewer**.
+Cada vez que subo un commit (`push`), el pipeline revisa si el nombre de la rama o el mensaje del commit tiene la clave de un ticket de Jira, por ejemplo `TS-1`.
 
-## Secrets necesarios (Settings > Secrets and variables > Actions)
+- **Si la tiene:** escribe un comentario en el ticket con el autor, la rama, el mensaje y el enlace del commit, lo pasa al estado **Code Review** y le asigna un revisor en el campo **Code Reviewer**.
+- **Si no la tiene:** termina sin hacer nada y sin errores.
 
-| Secret | Contenido |
-|---|---|
-| `JIRA_BASE_URL` | URL del sitio Jira (`https://tusitio.atlassian.net`) |
-| `JIRA_USER_EMAIL` | Email de la cuenta Atlassian dueña del token |
-| `JIRA_API_TOKEN` | API token de Atlassian |
-| `JIRA_REVIEWER_ACCOUNT_ID` | accountId del usuario revisor |
-| `JIRA_REVIEWER_FIELD_ID` | ID del campo Code Reviewer (`customfield_XXXXX`) |
+## Secrets que necesita
 
-Los valores nunca se guardan en el repositorio.
+Se guardan en GitHub (Settings > Secrets and variables > Actions). Aquí solo van los nombres:
 
-## Prueba
-
-- Rama `feature/TS-1-descripcion` + commit + push: el ticket se actualiza.
-- Rama `feature/sin-ticket` + commit + push: el pipeline termina en verde sin cambios en Jira.
+- `JIRA_BASE_URL`: la dirección de mi sitio de Jira.
+- `JIRA_USER_EMAIL`: el correo de mi cuenta de Atlassian.
+- `JIRA_API_TOKEN`: el token para que GitHub pueda entrar a Jira.
+- `JIRA_REVIEWER_ACCOUNT_ID`: el identificador de la persona que será el revisor.
+- `JIRA_REVIEWER_FIELD_ID`: el identificador del campo Code Reviewer en Jira.
