@@ -52,7 +52,7 @@ jobs:
           # Ejecuta curl; si Jira responde error, muestra codigo y cuerpo y falla
           jira() {
             local code
-            code=$(curl -sS -o resp.json -w '%{http_code}' -u "$AUTH" "$@")
+            code=$(curl -sS -o resp.json -w '%{http_code}' -u "$AUTH" -H "X-Atlassian-Token: no-check" "$@")
             if [ "$code" -ge 400 ]; then
               echo "::error::Jira respondio HTTP $code"
               cat resp.json; echo
